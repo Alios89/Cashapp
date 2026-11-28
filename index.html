@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1e3a8a">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <title>نظام المحاسبة وإدارة الإشعارات البنكية</title>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --secondary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 1100px; margin: auto; }
+        h1 { text-align: center; color: var(--primary); margin-bottom: 25px; }
+        
+        /* بطاقات الإحصائيات */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .stat-card {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            border-right: 5px solid var(--secondary);
+        }
+        .stat-card.bank { border-color: var(--primary); }
+        .stat-card.cash { border-color: var(--danger); }
+        .stat-card.profit { border-color: var(--success); }
+        .stat-title { font-size: 0.9rem; color: #64748b; margin-bottom: 8px; }
+        .stat-value { font-size: 1.6rem; font-weight: bold; }
+
+        /* نموذج الإدخال */
+        .form-card {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            margin-bottom: 25px;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        }
+        .form-group { display: flex; flex-direction: column; }
+        label { font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
+        input, select {
+            padding: 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+        input:focus, select:focus { outline: none; border-color: var(--secondary); }
+        
+        .actions { margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn-add { background: var(--primary); color: white; }
+        .btn-add:hover { background: #172554; }
+        .btn-export { background: var(--success); color: white; }
+        .btn-export:hover { background: #15803d; }
+        .btn-clear { background: #e2e8f0; color: var(--text); margin-right: auto; }
+        .btn-delete { background: var(--danger); color: white; padding: 5px 10px; font-size: 0.8rem; }
+
+        /* شريط البحث والجدول */
+        .table-card {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            overflow-x: auto;
+        }
+        .search-bar { width: 100%; margin-bottom: 15px; padding: 10px; }
+        table { width: 100%; border-collapse: collapse; text-align: right; }
+        th, td { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+        th { background-color: #f8fafc; color: var(--primary); }
+        tr:hover { background-color: #f1f5f9; }
+        .badge {
+            background: #e0e7ff; color: var(--primary);
+            padding: 3px 8px; border-radius: 4px; font-family: monospace; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>نظام إدارة الرصيد البنكي وصرف الكاش</h1>
+
+    <!-- ملخص الأرصدة -->
+    <div class="stats-grid">
+        <div class="stat-card bank">
+            <div class="stat-title">إجمالي رصيد البنك (الوارد)</div>
+            <div class="stat-value" id="totalBank">0.00</div>
+        </div>
+        <div class="stat-card cash">
+            <div class="stat-title">إجمالي الكاش المنصرف</div>
+            <div class="stat-value" id="totalCash">0.00</div>
+        </div>
+        <div class="stat-card profit">
+            <div class="stat-title">إجمالي النسب (الأرباح)</div>
+            <div class="stat-value" id="totalCommission">0.00</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-title">عدد العمليات المسجلة</div>
+            <div class="stat-value" id="totalCount">0</div>
+        </div>
+    </div>
+
+    <!-- نموذج إدخال عملية -->
+    <div class="form-card">
+        <form id="txForm">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>رقم الإشعار البنكي *</label>
+                    <input type="text" id="receiptNo" required placeholder="مثال: TRX-10293">
+                </div>
+                <div class="form-group">
+                    <label>المبلغ البنكي الوارد *</label>
+                    <input type="number" id="bankAmount" step="0.01" required placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label>النسبة المئوية (%)</label>
+                    <input type="number" id="percentage" step="0.01" value="2" required>
+                </div>
+                <div class="form-group">
+                    <label>طريقة احتساب النسبة</label>
+                    <select id="calcMode">
+                        <option value="deduct">تُخصم النسبة من الكاش المسلم</option>
+                        <option value="add">تُضاف النسبة فوق المبلغ</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>ملاحظات / المستلم</label>
+                    <input type="text" id="notes" placeholder="اختياري">
+                </div>
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn-add">+ تسجيل العملية</button>
+                <button type="button" class="btn-export" onclick="exportToCSV()">تصدير Excel (CSV)</button>
+                <button type="button" class="btn-clear" onclick="clearAllData()">مسح كافة السجلات</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- جدول العمليات -->
+    <div class="table-card">
+        <input type="text" id="searchInput" class="search-bar" onkeyup="renderTable()" placeholder="ابحث برقم الإشعار البنكي أو الملاحظات...">
+        <table>
+            <thead>
+                <tr>
+                    <th>التاريخ والوقت</th>
+                    <th>رقم الإشعار</th>
+                    <th>وارد البنك</th>
+                    <th>النسبة (%)</th>
+                    <th>قيمة النسبة</th>
+                    <th>صرف الكاش</th>
+                    <th>ملاحظات</th>
+                    <th>إجراء</th>
+                </tr>
+            </thead>
+            <tbody id="txTableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let transactions = JSON.parse(localStorage.getItem('acc_transactions')) || [];
+
+    const form = document.getElementById('txForm');
+    form.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        const receiptNo = document.getElementById('receiptNo').value.trim();
+        const bankAmount = parseFloat(document.getElementById('bankAmount').value);
+        const percentage = parseFloat(document.getElementById('percentage').value) || 0;
+        const calcMode = document.getElementById('calcMode').value;
+        const notes = document.getElementById('notes').value.trim();
+
+        // التحقق من عدم تكرار رقم الإشعار البنكي
+        const isDuplicate = transactions.some(tx => tx.receiptNo.toLowerCase() === receiptNo.toLowerCase());
+        if (isDuplicate) {
+            alert('⚠️ تنبيه: رقم الإشعار البنكي هذا مسجل مسبقاً! يرجى التحقق لمنع التكرار.');
+            return;
+        }
+
+        const commissionValue = (bankAmount * percentage) / 100;
+        let cashPaid = 0;
+
+        if (calcMode === 'deduct') {
+            cashPaid = bankAmount - commissionValue;
+        } else {
+            cashPaid = bankAmount + commissionValue;
+        }
+
+        const now = new Date();
+        const dateStr = now.toLocaleDateString('ar-EG') + ' ' + now.toLocaleTimeString('ar-EG', {hour: '2-digit', minute:'2-digit'});
+
+        const newTx = {
+            id: Date.now(),
+            date: dateStr,
+            receiptNo,
+            bankAmount,
+            percentage,
+            commissionValue,
+            cashPaid,
+            notes
+        };
+
+        transactions.unshift(newTx);
+        saveAndRender();
+        form.reset();
+        document.getElementById('percentage').value = percentage; // الاحتفاظ بآخر نسبة مستخدمة
+    });
+
+    function saveAndRender() {
+        localStorage.setItem('acc_transactions', JSON.stringify(transactions));
+        updateStats();
+        renderTable();
+    }
+
+    function updateStats() {
+        let totalBank = 0, totalCash = 0, totalComm = 0;
+        transactions.forEach(tx => {
+            totalBank += tx.bankAmount;
+            totalCash += tx.cashPaid;
+            totalComm += tx.commissionValue;
+        });
+
+        document.getElementById('totalBank').innerText = totalBank.toLocaleString('en-US', {minimumFractionDigits: 2});
+        document.getElementById('totalCash').innerText = totalCash.toLocaleString('en-US', {minimumFractionDigits: 2});
+        document.getElementById('totalCommission').innerText = totalComm.toLocaleString('en-US', {minimumFractionDigits: 2});
+        document.getElementById('totalCount').innerText = transactions.length;
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById('txTableBody');
+        const filter = document.getElementById('searchInput').value.toLowerCase();
+        tbody.innerHTML = '';
+
+        transactions.forEach(tx => {
+            if (tx.receiptNo.toLowerCase().includes(filter) || tx.notes.toLowerCase().includes(filter)) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${tx.date}</td>
+                    <td><span class="badge">${tx.receiptNo}</span></td>
+                    <td><strong>${tx.bankAmount.toFixed(2)}</strong></td>
+                    <td>${tx.percentage}%</td>
+                    <td style="color: var(--success); font-weight: bold;">${tx.commissionValue.toFixed(2)}</td>
+                    <td style="color: var(--danger); font-weight: bold;">${tx.cashPaid.toFixed(2)}</td>
+                    <td>${tx.notes || '-'}</td>
+                    <td><button class="btn-delete" onclick="deleteTx(${tx.id})">حذف</button></td>
+                `;
+                tbody.appendChild(tr);
+            }
+        });
+    }
+
+    function deleteTx(id) {
+        if (confirm('هل أنت متأكد من حذف هذه العملية؟')) {
+            transactions = transactions.filter(tx => tx.id !== id);
+            saveAndRender();
+        }
+    }
+
+    function clearAllData() {
+        if (confirm('تحذير: سيتم مسح جميع السجلات نهائياً. هل تريد المتابعة؟')) {
+            transactions = [];
+            saveAndRender();
+        }
+    }
+
+    function exportToCSV() {
+        if (transactions.length === 0) {
+            alert('لا توجد بيانات لتصديرها.');
+            return;
+        }
+        let csv = '\uFEFFالتاريخ,رقم الإشعار البنكي,وارد البنك,النسبة %,قيمة النسبة,صرف الكاش,ملاحظات\n';
+        transactions.forEach(tx => {
+            csv += `"${tx.date}","${tx.receiptNo}",${tx.bankAmount},${tx.percentage},${tx.commissionValue},${tx.cashPaid},"${tx.notes}"\n`;
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `تقرير_الحسابات_${new Date().toISOString().slice(0,10)}.csv`;
+        link.click();
+    }
+
+    // تشغيل عند فتح الصفحة
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+    saveAndRender();
+</script>
+
+</body>
+</html>
